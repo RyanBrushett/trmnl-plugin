@@ -50,9 +50,10 @@ begin
     Webhook.new(config.webhook_uuid).post(body)
   end
 
+  # Exit status is about whether the push happened, so an error screen that
+  # was delivered still exits 0. The error is logged for Cloud Logging.
   if body.dig("merge_variables", "mode") == ErrorPayload::MODE
     warn "update failed: #{body.dig("merge_variables", "error")}"
-    exit 1
   end
 rescue Config::Error, Webhook::Error => error
   warn "push failed: #{error.message}"

@@ -1,5 +1,6 @@
 require "error_payload"
 require "payload"
+require "weather"
 
 class Updater
   HOURS_SHOWN = 8
@@ -18,7 +19,11 @@ class Updater
 
   private
 
+  # Weather can be a touch flakey: log it and carry on with the schedule rather than blanking the whole screen.
   def forecast
     @weather.next_hours(local_time: @local_time, hours: HOURS_SHOWN)
+  rescue Weather::Error => error
+    warn "weather unavailable: #{error.class}: #{error.message}"
+    []
   end
 end

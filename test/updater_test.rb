@@ -44,11 +44,22 @@ class UpdaterTest < Minitest::Test
     assert_equal [{local_time: AFTERNOON, hours: 8}], weather.requests
   end
 
-  def test_shows_the_error_page_when_the_weather_fails
+  def test_keeps_the_schedule_and_logs_when_the_weather_fails
     weather = FakeWeather.new(error: Weather::Error.new("Open-Meteo returned HTTP 503"))
 
-    variables = updater(weather: weather).body.fetch("merge_variables")
+    body = nil
+    _, stderr = capture_io { body = updater(weather: weather).body }
+    variables = body.fetch("merge_variables")
 
-    assert_equal ["error", "Weather::Error: Open-Meteo returned HTTP 503"], variables.values_at("mode", "error")
+    assert_equal ["today", []], variables.values_at("mode", "weather")
+    assert_match(/weather unavailable: Weather::Error: Open-Meteo returned HTTP 503/, stderr)
+  end
+
+  def test_shows_the_error_page_when_something_else_fails
+    updater = Updater.new(weather: FakeWeather.new, events_source: -> { raise "calendar down" }, local_time: AFTERNOON)
+
+    variables = updater.body.fetch("merge_variables")
+
+    assert_equal ["error", "RuntimeError: calendar down"], variables.values_at("mode", "error")
   end
 end

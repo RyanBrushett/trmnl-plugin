@@ -131,6 +131,13 @@ class TemplateTest < Minitest::Test
     assert_includes html, "PoP: 70%"
   end
 
+  def test_leaves_out_the_weather_strip_but_keeps_the_events_when_there_is_no_weather
+    html = render(events: [event("Dentist", at(15), at(16))], weather: [])
+
+    assert_includes html, "Dentist"
+    refute_includes html, "grid--cols-8"
+  end
+
   def test_draws_one_icon_per_hour
     conditions = Weather::CONDITIONS.keys + [Weather::UNKNOWN_CONDITION]
     weather = conditions.each_with_index.map { |condition, i| [9 + i, 10, condition, 0] }

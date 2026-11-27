@@ -11,7 +11,7 @@ class WeatherTest < Minitest::Test
       body: fixture("open_meteo.json"),
       headers: {"Content-Type" => "application/json"}
     )
-    @weather = Weather.new(**LONGYEARBYEN)
+    @weather = Weather.new(**LONGYEARBYEN, retry_delay: 0)
     @afternoon = Time.new(2026, 9, 29, 14, 30, 0, SVALBARD_OFFSET)
   end
 
@@ -96,19 +96,72 @@ class WeatherTest < Minitest::Test
     )
   end
 
-  def test_raises_a_clear_error_on_http_failure
+  def test_raises_a_clear_error_when_the_server_keeps_failing
     stub_request(:get, URL).with(query: hash_including({})).to_return(status: 503)
 
     error = assert_raises(Weather::Error) { @weather.next_hours(local_time: @afternoon, hours: 8) }
+
     assert_match(/503/, error.message)
+    assert_requested :get, URL, query: hash_including({}), times: 3
   end
 
-  def test_raises_a_clear_error_when_the_request_times_out
+  def test_raises_a_clear_error_when_the_request_keeps_timing_out
     stub_request(:get, URL).with(query: hash_including({})).to_timeout
 
     error = assert_raises(Weather::Error) { @weather.next_hours(local_time: @afternoon, hours: 8) }
 
     assert_match(/timed out/, error.message)
+    assert_requested :get, URL, query: hash_including({}), times: 3
+  end
+
+  def test_recovers_when_a_retry_succeeds
+    stub_request(:get, URL).with(query: hash_including({}))
+      .to_return({status: 503}, {status: 200, body: fixture("open_meteo.json")})
+
+    hours = @weather.next_hours(local_time: @afternoon, hours: 2).map(&:hour_of_day)
+
+    assert_equal [14, 15], hours
+    assert_requested :get, URL, query: hash_including({}), times: 2
+  end
+
+  def test_retries_when_rate_limited
+    stub_request(:get, URL).with(query: hash_including({}))
+      .to_return({status: 429}, {status: 200, body: fixture("open_meteo.json")})
+
+    assert_equal [14], @weather.next_hours(local_time: @afternoon, hours: 1).map(&:hour_of_day)
+  end
+
+  def test_retries_connection_failures_then_raises_a_weather_error
+    stub_request(:get, URL).with(query: hash_including({})).to_raise(Errno::ECONNRESET)
+
+    error = assert_raises(Weather::Error) { @weather.next_hours(local_time: @afternoon, hours: 8) }
+
+    assert_match(/unreachable \(Errno::ECONNRESET\)/, error.message)
+    assert_requested :get, URL, query: hash_including({}), times: 3
+  end
+
+  def test_raises_a_weather_error_when_the_body_is_not_json
+    stub_request(:get, URL).with(query: hash_including({})).to_return(status: 200, body: "<html>oops</html>")
+
+    error = assert_raises(Weather::Error) { @weather.next_hours(local_time: @afternoon, hours: 8) }
+
+    assert_match(/not JSON/, error.message)
+    assert_requested :get, URL, query: hash_including({}), times: 1
+  end
+
+  def test_raises_a_weather_error_when_the_forecast_has_no_hourly_data
+    stub_request(:get, URL).with(query: hash_including({})).to_return(status: 200, body: {utc_offset_seconds: 0}.to_json)
+
+    error = assert_raises(Weather::Error) { @weather.next_hours(local_time: @afternoon, hours: 8) }
+
+    assert_match(/missing "hourly"/, error.message)
+  end
+
+  def test_does_not_retry_a_client_error
+    stub_request(:get, URL).with(query: hash_including({})).to_return(status: 400)
+
+    assert_raises(Weather::Error) { @weather.next_hours(local_time: @afternoon, hours: 8) }
+    assert_requested :get, URL, query: hash_including({}), times: 1
   end
 
   def test_raises_naming_the_hour_when_a_value_is_null

@@ -17,6 +17,7 @@
     {% endfor %}
   </div>
 
+  {% if weather.size > 0 %}
   <div class="grid grid--cols-8" style="width: 100%; border-top: 2px solid #000; padding-top: 8px;">
     {% assign previous_hour = -1 %}
     {% for row in weather %}
@@ -30,5 +31,6 @@
       {% assign previous_hour = row[0] %}
     {% endfor %}
   </div>
+  {% endif %}
 </div>
 {% endif %}
