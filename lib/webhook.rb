@@ -29,7 +29,7 @@ class Webhook
     raise Error, "TRMNL webhook returned HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess)
   rescue Timeout::Error
     raise Error, "TRMNL webhook timed out after #{TIMEOUT_SECONDS} seconds"
-  rescue *NETWORK_ERRORS => e
-    raise Error, "TRMNL webhook unreachable (#{e.class})"
+  rescue *NETWORK_ERRORS => error
+    raise Error, "TRMNL webhook unreachable (#{error.class})"
   end
 end

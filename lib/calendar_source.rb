@@ -15,7 +15,6 @@ class CalendarSource
   CANCELLED = "cancelled"
   BUSY_TITLE = "Busy"
   GOOGLE_ERRORS = [Google::Apis::Error, Signet::AuthorizationError].freeze
-
   KEY_FILE_ERRORS = [SystemCallError, JSON::JSONError, Google::Auth::Error, OpenSSL::OpenSSLError].freeze
 
   # An unconfigured calendar is an error on the screen, because "Nothing on"
@@ -43,8 +42,8 @@ class CalendarSource
     service.client_options.read_timeout_sec = TIMEOUT_SECONDS
     service.authorization = credentials
     new(service: service, calendar_ids: calendar_ids)
-  rescue *KEY_FILE_ERRORS => e
-    raise Error, "cannot use the service account key #{File.basename(path)} (#{key_error_detail(e)})"
+  rescue *KEY_FILE_ERRORS => error
+    raise Error, "cannot use the service account key #{File.basename(path)} (#{key_error_detail(error)})"
   end
 
   # The error page is sent to TRMNL, so it must never carry a path or a
@@ -92,8 +91,8 @@ class CalendarSource
       page_token = page.next_page_token
       return collected unless page_token
     end
-  rescue *GOOGLE_ERRORS => e
-    raise Error, "Google Calendar request failed (#{e.class.name.split("::").last}: #{e.message.gsub(/\s+/, " ").strip})"
+  rescue *GOOGLE_ERRORS => error
+    raise Error, "Google Calendar request failed (#{error.class.name.split("::").last}: #{error.message.gsub(/\s+/, " ").strip})"
   end
 
   def cancelled?(event) = event.status == CANCELLED

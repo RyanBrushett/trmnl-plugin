@@ -120,8 +120,8 @@ class Weather
     JSON.parse(response.body)
   rescue Net::OpenTimeout, Net::ReadTimeout
     raise RetryableError, "Open-Meteo timed out after #{TIMEOUT_SECONDS} seconds"
-  rescue *NETWORK_ERRORS => e
-    raise RetryableError, "Open-Meteo unreachable (#{e.class})"
+  rescue *NETWORK_ERRORS => error
+    raise RetryableError, "Open-Meteo unreachable (#{error.class})"
   rescue JSON::ParserError
     raise Error, "Open-Meteo returned something that is not JSON"
   end

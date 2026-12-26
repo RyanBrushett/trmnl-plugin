@@ -2,12 +2,14 @@ require "date"
 require "json"
 
 class Payload
-  Event = Struct.new(:starts_at, :ends_at, :title, :all_day)
+  Event = Data.define(:starts_at, :ends_at, :title, :all_day) do
+    def initialize(all_day: false, **) = super
+  end
 
   #: (Integer, Integer, String, Bool) -> Payload::TimedEntry
   TimedEntry = Data.define(:start_minutes_into_day, :end_minutes_into_day, :title, :finished) do
-    def finished? = !!finished
-    def to_a = [start_minutes_into_day, end_minutes_into_day, title, finished ? 1 : 0]
+    def finished? = finished
+    def to_a = [start_minutes_into_day, end_minutes_into_day, title, finished? ? 1 : 0]
   end
   private_constant :TimedEntry
 
@@ -84,12 +86,9 @@ class Payload
   end
 
   def shown_all_day_and_timed
-    shown = @events.select { |event| on_day?(event) }
+    shown = @events.select { |event| on_day?(event) }.sort_by { |event| [event.starts_at, event.ends_at] }
     all_day, timed = shown.partition(&:all_day)
-    [
-      all_day.sort_by { |event| [event.starts_at, event.ends_at] }.map { |event| title_of(event) },
-      timed.sort_by { |event| [event.starts_at, event.ends_at] }.map { |event| timed_entry(event) }
-    ]
+    [all_day.map { |event| title_of(event) }, timed.map { |event| timed_entry(event) }]
   end
 
   def on_day?(event)
