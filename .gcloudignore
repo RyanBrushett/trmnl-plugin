@@ -1,0 +1,12 @@
+# What `gcloud run jobs deploy --source .` leaves out of the source upload.
+# With this file present, gcloud no longer reads .gitignore by itself
+.git
+.gitignore
+.gcloudignore
+#!include:.gitignore
+gha-creds-*.json
+.env
+.claude
+.github
+test
+templates
