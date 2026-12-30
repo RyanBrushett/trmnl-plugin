@@ -2,7 +2,7 @@
 # step with .ruby-version (the Gemfile checks they match).
 
 # Shared by both stages below, so the Ruby version is only set here.
-FROM ruby:4.1.0-preview2-slim AS base
+FROM ruby:4.1.0-slim AS base
 
 WORKDIR /app
 
